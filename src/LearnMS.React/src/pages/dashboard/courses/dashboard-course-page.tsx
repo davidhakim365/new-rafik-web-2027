@@ -49,7 +49,8 @@ import {
 import { GetDashboardCourseResult, SingleCourseItem } from "@/generated/model";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { Edit2, ListCollapse, LucideMove, Menu, Settings2, BookOpen, Trash, Users } from "lucide-react";
+import { MoveLectureButton } from "@/pages/dashboard/lectures/move-lecture-button";
+import { Edit2, ListCollapse, Menu, Settings2, BookOpen, Trash, Users } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -458,6 +459,12 @@ function CourseItem({
                   <Users className='w-4 h-4' />
                 </Link>
               )}
+              <MoveLectureButton
+                compact
+                courseId={courseId}
+                lectureId={item.id}
+                lectureTitle={item.title}
+              />
             </>
           )}
       </div>

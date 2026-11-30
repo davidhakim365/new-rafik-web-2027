@@ -54,4 +54,8 @@ public static class LecturesErrors
         "lecture/invalid-item-order",
         "Session content order must include every lesson and quiz exactly once",
         StatusCodes.Status400BadRequest);
+    public static readonly ApiError SameCourse = new ApiError(
+        "lecture/same-course",
+        "Choose a different course",
+        StatusCodes.Status400BadRequest);
 }

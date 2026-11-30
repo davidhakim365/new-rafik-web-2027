@@ -5,6 +5,7 @@ using LearnMS.API.Data;
 using LearnMS.API.Entities;
 using LearnMS.API.Features.Centers;
 using LearnMS.API.Features.Centers.Contracts;
+using LearnMS.API.Features.Auth;
 using LearnMS.API.Features.Courses;
 using LearnMS.API.Features.Courses.Contracts;
 using LearnMS.API.Features.Students;
@@ -46,6 +47,71 @@ public sealed class LecturesController : ControllerBase
             new DeleteLectureCommand { CourseId = courseId, Id = lectureId }
         );
         return new ApiWrapper.Success<object?> { Message = "Lecture deleted successfully" };
+    }
+
+
+    [HttpPost("{lectureId:guid}/move")]
+    [ApiAuthorize(Role = UserRole.Teacher)]
+    [SwaggerOperation(OperationId = "MoveLecture")]
+    public async Task<ApiWrapper.Success<MoveLectureResult>> Move(
+        Guid lectureId,
+        Guid courseId,
+        [FromBody] MoveLectureRequest request
+    )
+    {
+        var currentUser = await _currentUserService.GetUserAsync()
+            ?? throw new ApiException(AuthErrors.Unauthorized);
+        if (currentUser.Role != UserRole.Teacher)
+            throw new ApiException(AuthErrors.Forbidden);
+
+        if (request.TargetCourseId == Guid.Empty)
+            throw new ApiException(CoursesErrors.NotFound);
+
+        if (request.TargetCourseId == courseId)
+            throw new ApiException(LecturesErrors.SameCourse);
+
+        var lectureExists = await _context.Lectures.AnyAsync(l =>
+            l.Id == lectureId && l.CourseId == courseId
+        );
+        if (!lectureExists)
+            throw new ApiException(LecturesErrors.NotFound);
+
+        var targetExists = await _context.Courses.AnyAsync(c => c.Id == request.TargetCourseId);
+        if (!targetExists)
+            throw new ApiException(CoursesErrors.NotFound);
+
+        var maxLectureOrder = await _context.Lectures
+            .Where(l => l.CourseId == request.TargetCourseId)
+            .Select(l => (int?)l.Order)
+            .MaxAsync() ?? 0;
+
+        var maxExamOrder = await _context.Set<Exam>()
+            .Where(e => e.CourseId == request.TargetCourseId)
+            .Select(e => (int?)e.Order)
+            .MaxAsync() ?? 0;
+
+        var newOrder = Math.Max(maxLectureOrder, maxExamOrder) + 1;
+
+        // Attendance, enrollments, lessons, quizzes, scores, files, and discounts
+        // hang off LectureId, so changing the course keeps them with the session.
+        var updated = await _context.Lectures
+            .Where(l => l.Id == lectureId && l.CourseId == courseId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(l => l.CourseId, request.TargetCourseId)
+                .SetProperty(l => l.Order, newOrder));
+
+        if (updated == 0)
+            throw new ApiException(LecturesErrors.NotFound);
+
+        return new ApiWrapper.Success<MoveLectureResult>
+        {
+            Message = "Session moved successfully",
+            Data = new MoveLectureResult
+            {
+                CourseId = request.TargetCourseId,
+                LectureId = lectureId
+            }
+        };
     }
 
 

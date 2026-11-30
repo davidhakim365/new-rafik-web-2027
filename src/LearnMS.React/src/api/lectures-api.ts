@@ -1,5 +1,6 @@
 import { ApiResponse, api } from "@/api";
 import {
+  getGetCourseQueryKey,
   getGetLectureQueryKey,
   getGetLectureStudentsQueryKey,
   getGetProfileQueryKey,
@@ -510,6 +511,31 @@ export const useAddLecturePdfLinksMutation = () => {
       });
       qc.invalidateQueries({ queryKey: ["assets"] });
       qc.invalidateQueries({ queryKey: getGetLectureQueryKey(courseId, lectureId) });
+    },
+  });
+};
+
+export const useMoveLectureMutation = () => {
+  const qc = useQueryClient();
+  return useMutation<
+    ApiResponse<{ courseId: string; lectureId: string }>,
+    Error,
+    { courseId: string; lectureId: string; targetCourseId: string }
+  >({
+    mutationFn: ({ courseId, lectureId, targetCourseId }) =>
+      api
+        .post(`/api/courses/${courseId}/lectures/${lectureId}/move`, {
+          targetCourseId,
+        })
+        .then((res) => res.data),
+    onSuccess: (_, { courseId, lectureId, targetCourseId }) => {
+      qc.invalidateQueries({ queryKey: getGetCourseQueryKey(courseId) });
+      qc.invalidateQueries({ queryKey: getGetCourseQueryKey(targetCourseId) });
+      qc.invalidateQueries({
+        queryKey: getGetLectureQueryKey(courseId, lectureId),
+      });
+      qc.invalidateQueries({ queryKey: ["courses"] });
+      qc.invalidateQueries({ queryKey: ["course"] });
     },
   });
 };

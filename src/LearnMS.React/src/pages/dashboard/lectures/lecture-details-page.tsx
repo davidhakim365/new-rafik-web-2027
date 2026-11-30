@@ -1,4 +1,5 @@
 import { useReorderLectureItemsMutation, useUpdateLectureAssetsMutation, useUpdateLectureQuizAnswerAssetsMutation, usePublishingLectureAttachmentsMutation } from "@/api/lectures-api";
+import { MoveLectureButton } from "@/pages/dashboard/lectures/move-lecture-button";
 import Confirmation from "@/components/confirmation";
 import Loading from "@/components/loading/loading";
 import { Badge } from "@/components/ui/badge";
@@ -242,6 +243,11 @@ const LectureDetailsTab: React.FC<TabProps> = ({ lecture, canOpenStudents }) => 
               </Link>
             </Button>
           )}
+          <MoveLectureButton
+            courseId={lecture.courseId!}
+            lectureId={lecture.id}
+            lectureTitle={lecture.title}
+          />
           <Confirmation
             button={<Button variant='destructive'>Delete</Button>}
             title='Are you sure you want to delete this lecture?'
