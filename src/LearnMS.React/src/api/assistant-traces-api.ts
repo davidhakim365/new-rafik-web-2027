@@ -19,6 +19,10 @@ export type AssistantTraceItem = {
   courseTitle?: string | null;
   lectureId?: string | null;
   lectureTitle?: string | null;
+  studentId?: string | null;
+  studentName?: string | null;
+  studentCode?: string | null;
+  studentEmail?: string | null;
   createdAt: string;
 };
 

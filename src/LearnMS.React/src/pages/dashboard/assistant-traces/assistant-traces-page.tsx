@@ -55,7 +55,7 @@ const AssistantTracesPage = () => {
   return (
     <DashboardPageShell
       title="Assistant Trace"
-      description="See what assistants change on the site. Filter by course, lecture, an assistant, or your own admin actions."
+      description="See what assistants change on the site. Filter by course, lecture, or an assistant, and search a student by ID, name, or email."
       icon={History}
     >
       <DashboardCard>
@@ -140,7 +140,7 @@ const AssistantTracesPage = () => {
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 className="pl-9"
-                placeholder="Action, name, course..."
+                placeholder="Student ID, name, email, action..."
                 value={search}
                 onChange={(event) => {
                   setSearch(event.target.value);
@@ -157,7 +157,9 @@ const AssistantTracesPage = () => {
           <Loading />
         ) : (traces?.items.length ?? 0) === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No actions yet. Changes that assistants or you make will show up here.
+            {search.trim()
+              ? "No actions match that student ID, name, email, or action."
+              : "No actions yet. Changes that assistants or you make will show up here."}
           </p>
         ) : (
           <div className="space-y-3">
@@ -167,6 +169,7 @@ const AssistantTracesPage = () => {
                   <tr className="border-b text-left text-muted-foreground">
                     <th className="px-2 py-2 font-medium">When</th>
                     <th className="px-2 py-2 font-medium">Who</th>
+                    <th className="px-2 py-2 font-medium">Student</th>
                     <th className="px-2 py-2 font-medium">Action</th>
                     <th className="px-2 py-2 font-medium">Course</th>
                     <th className="px-2 py-2 font-medium">Lecture</th>
@@ -185,6 +188,20 @@ const AssistantTracesPage = () => {
                             {item.actorRole === "Teacher" ? "Admin" : "Assistant"}
                           </Badge>
                         </div>
+                      </td>
+                      <td className="px-2 py-3">
+                        {item.studentName || item.studentCode || item.studentEmail ? (
+                          <div className="flex flex-col gap-0.5">
+                            <span className="font-medium">{item.studentName || "—"}</span>
+                            {(item.studentCode || item.studentEmail) && (
+                              <span className="text-muted-foreground">
+                                {[item.studentCode, item.studentEmail].filter(Boolean).join(" · ")}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          "—"
+                        )}
                       </td>
                       <td className="px-2 py-3">
                         <p className="font-medium">{item.action}</p>

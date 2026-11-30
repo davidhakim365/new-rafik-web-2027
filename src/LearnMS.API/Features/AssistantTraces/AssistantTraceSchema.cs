@@ -21,14 +21,25 @@ public static class AssistantTraceSchema
                 "CourseTitle" character varying(256),
                 "LectureId" uuid,
                 "LectureTitle" character varying(256),
+                "StudentId" uuid,
+                "StudentName" character varying(256),
+                "StudentCode" character varying(64),
+                "StudentEmail" character varying(256),
                 "CreatedAt" timestamp with time zone NOT NULL,
                 CONSTRAINT "PK_AssistantTraces" PRIMARY KEY ("Id")
             );
+
+            ALTER TABLE "AssistantTraces" ADD COLUMN IF NOT EXISTS "StudentId" uuid;
+            ALTER TABLE "AssistantTraces" ADD COLUMN IF NOT EXISTS "StudentName" character varying(256);
+            ALTER TABLE "AssistantTraces" ADD COLUMN IF NOT EXISTS "StudentCode" character varying(64);
+            ALTER TABLE "AssistantTraces" ADD COLUMN IF NOT EXISTS "StudentEmail" character varying(256);
 
             CREATE INDEX IF NOT EXISTS "IX_AssistantTraces_CreatedAt" ON "AssistantTraces" ("CreatedAt");
             CREATE INDEX IF NOT EXISTS "IX_AssistantTraces_ActorId" ON "AssistantTraces" ("ActorId");
             CREATE INDEX IF NOT EXISTS "IX_AssistantTraces_CourseId" ON "AssistantTraces" ("CourseId");
             CREATE INDEX IF NOT EXISTS "IX_AssistantTraces_LectureId" ON "AssistantTraces" ("LectureId");
+            CREATE INDEX IF NOT EXISTS "IX_AssistantTraces_StudentId" ON "AssistantTraces" ("StudentId");
+            CREATE INDEX IF NOT EXISTS "IX_AssistantTraces_StudentCode" ON "AssistantTraces" ("StudentCode");
             """);
     }
 }

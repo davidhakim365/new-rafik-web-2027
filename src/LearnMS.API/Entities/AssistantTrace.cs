@@ -14,5 +14,9 @@ public sealed class AssistantTrace
     public string? CourseTitle { get; set; }
     public Guid? LectureId { get; set; }
     public string? LectureTitle { get; set; }
+    public Guid? StudentId { get; set; }
+    public string? StudentName { get; set; }
+    public string? StudentCode { get; set; }
+    public string? StudentEmail { get; set; }
     public DateTime CreatedAt { get; set; }
 }

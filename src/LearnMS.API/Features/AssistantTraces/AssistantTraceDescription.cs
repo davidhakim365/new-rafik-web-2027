@@ -169,10 +169,31 @@ public static class AssistantTraceDescription
             courseId ??= ReadGuid(doc.RootElement, "courseId");
             lectureId ??= ReadGuid(doc.RootElement, "lectureId");
             studentId ??= ReadGuid(doc.RootElement, "studentId");
+            studentId ??= ReadSingleGuid(doc.RootElement, "studentIds");
         }
         catch (JsonException)
         {
             // Body is not JSON we can use for ids.
+        }
+    }
+
+    public static void ReadStudentHints(string? body, ref string? studentCode, ref string? email)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+            return;
+
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                return;
+
+            studentCode ??= ReadString(doc.RootElement, "studentCode");
+            email ??= ReadString(doc.RootElement, "email");
+        }
+        catch (JsonException)
+        {
+            // Body is not JSON we can use for student hints.
         }
     }
 
@@ -241,6 +262,15 @@ public static class AssistantTraceDescription
         return null;
     }
 
+    private static readonly HashSet<string> StudentRouteWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "homework", "quiz", "attend", "toggle-attendance", "enroll", "export",
+        "credit", "apples", "unlink-device", "block", "multiple-devices",
+        "unlink-all-devices", "registration-settings", "lookup", "apples-by-code",
+        "signup-enabled", "availability", "register", "register-external", "notify",
+        "history", "lectures", "enrollment"
+    };
+
     private static string? CodeAfter(string[] segments, string name)
     {
         for (var i = 0; i < segments.Length - 1; i++)
@@ -248,7 +278,7 @@ public static class AssistantTraceDescription
             if (!segments[i].Equals(name, StringComparison.OrdinalIgnoreCase))
                 continue;
             var token = segments[i + 1];
-            if (!token.All(char.IsDigit))
+            if (Guid.TryParse(token, out _) || StudentRouteWords.Contains(token) || token.Length > 64)
                 return null;
             return token;
         }
@@ -265,6 +295,37 @@ public static class AssistantTraceDescription
             if (prop.Value.ValueKind == JsonValueKind.String
                 && Guid.TryParse(prop.Value.GetString(), out var id))
                 return id;
+        }
+
+        return null;
+    }
+
+    private static Guid? ReadSingleGuid(JsonElement root, string name)
+    {
+        foreach (var prop in root.EnumerateObject())
+        {
+            if (!prop.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (prop.Value.ValueKind != JsonValueKind.Array || prop.Value.GetArrayLength() != 1)
+                return null;
+            var first = prop.Value[0];
+            if (first.ValueKind == JsonValueKind.String && Guid.TryParse(first.GetString(), out var id))
+                return id;
+        }
+
+        return null;
+    }
+
+    private static string? ReadString(JsonElement root, string name)
+    {
+        foreach (var prop in root.EnumerateObject())
+        {
+            if (!prop.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (prop.Value.ValueKind != JsonValueKind.String)
+                return null;
+            var text = prop.Value.GetString()?.Trim();
+            return string.IsNullOrWhiteSpace(text) ? null : text;
         }
 
         return null;

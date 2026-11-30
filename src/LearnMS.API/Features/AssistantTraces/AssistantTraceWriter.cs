@@ -12,6 +12,12 @@ public static class AssistantTraceWriter
         var (courseId, lectureId, studentId, studentCode) = AssistantTraceDescription.ExtractIds(request.Path);
         AssistantTraceDescription.ReadIdsFromBody(request.Body, ref courseId, ref lectureId, ref studentId);
 
+        string? studentEmail = null;
+        var aboutStudent = request.Path.Contains("/students", StringComparison.OrdinalIgnoreCase)
+                           || request.Path.Contains("/discounts", StringComparison.OrdinalIgnoreCase);
+        if (aboutStudent)
+            AssistantTraceDescription.ReadStudentHints(request.Body, ref studentCode, ref studentEmail);
+
         string? courseTitle = null;
         string? lectureTitle = null;
         if (lectureId is not null)
@@ -37,23 +43,16 @@ public static class AssistantTraceWriter
         }
 
         string? studentLabel = null;
-        if (studentId is not null)
+        string? studentName = null;
+        Guid? resolvedStudentId = studentId;
+        var student = await FindStudentAsync(db, studentId, studentCode, studentEmail, cancellationToken);
+        if (student is not null)
         {
-            var student = await db.Students.AsNoTracking()
-                .Where(item => item.Id == studentId)
-                .Select(item => new { item.FullName, item.StudentCode })
-                .FirstOrDefaultAsync(cancellationToken);
-            if (student is not null)
-                studentLabel = Label(student.FullName, student.StudentCode);
-        }
-        else if (!string.IsNullOrWhiteSpace(studentCode))
-        {
-            var student = await db.Students.AsNoTracking()
-                .Where(item => item.StudentCode == studentCode)
-                .Select(item => new { item.FullName, item.StudentCode })
-                .FirstOrDefaultAsync(cancellationToken);
-            if (student is not null)
-                studentLabel = Label(student.FullName, student.StudentCode);
+            resolvedStudentId = student.Id;
+            studentName = student.FullName.Trim();
+            studentCode = student.StudentCode;
+            studentEmail = student.Email;
+            studentLabel = Label(student.FullName, student.StudentCode);
         }
 
         var detail = AssistantTraceDescription.BuildDetail(request.Body);
@@ -79,10 +78,56 @@ public static class AssistantTraceWriter
             CourseTitle = Trim(courseTitle, 256),
             LectureId = lectureId,
             LectureTitle = Trim(lectureTitle, 256),
+            StudentId = resolvedStudentId,
+            StudentName = Trim(studentName, 256),
+            StudentCode = Trim(studentCode, 64),
+            StudentEmail = Trim(studentEmail, 256),
             CreatedAt = DateTime.UtcNow
         });
 
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static async Task<StudentMatch?> FindStudentAsync(
+        AppDbContext db,
+        Guid? studentId,
+        string? studentCode,
+        string? studentEmail,
+        CancellationToken cancellationToken)
+    {
+        var students = db.Students.AsNoTracking();
+        if (studentId is not null)
+            students = students.Where(item => item.Id == studentId);
+        else if (!string.IsNullOrWhiteSpace(studentCode))
+        {
+            var code = studentCode.Trim().ToLower();
+            students = students.Where(item => item.StudentCode.ToLower() == code);
+        }
+        else if (!string.IsNullOrWhiteSpace(studentEmail))
+        {
+            var email = studentEmail.Trim().ToLower();
+            students = students.Where(item => item.Accounts.Any(account => account.Email.ToLower() == email));
+        }
+        else
+            return null;
+
+        return await students
+            .Select(item => new StudentMatch
+            {
+                Id = item.Id,
+                FullName = item.FullName,
+                StudentCode = item.StudentCode,
+                Email = item.Accounts.Select(account => account.Email).FirstOrDefault()
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    private sealed class StudentMatch
+    {
+        public Guid Id { get; init; }
+        public string FullName { get; init; } = string.Empty;
+        public string StudentCode { get; init; } = string.Empty;
+        public string? Email { get; init; }
     }
 
     private static async Task<string> ActorNameAsync(

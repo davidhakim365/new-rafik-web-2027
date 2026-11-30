@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Linq.Expressions;
 using LearnMS.API.Common;
 using LearnMS.API.Data;
 using LearnMS.API.Entities;
@@ -23,6 +24,10 @@ public sealed record AssistantTraceItem
     public string? CourseTitle { get; init; }
     public Guid? LectureId { get; init; }
     public string? LectureTitle { get; init; }
+    public Guid? StudentId { get; init; }
+    public string? StudentName { get; init; }
+    public string? StudentCode { get; init; }
+    public string? StudentEmail { get; init; }
     [Required] public required DateTime CreatedAt { get; init; }
 }
 
@@ -137,15 +142,7 @@ public sealed class AssistantTracesController(AppDbContext context) : Controller
             query = query.Where(item => item.ActorId == actorId);
 
         if (!string.IsNullOrWhiteSpace(search))
-        {
-            var term = search.Trim().ToLower();
-            query = query.Where(item =>
-                item.Action.ToLower().Contains(term)
-                || item.ActorName.ToLower().Contains(term)
-                || (item.Detail != null && item.Detail.ToLower().Contains(term))
-                || (item.CourseTitle != null && item.CourseTitle.ToLower().Contains(term))
-                || (item.LectureTitle != null && item.LectureTitle.ToLower().Contains(term)));
-        }
+            query = await ApplyStudentSearchAsync(query, search.Trim());
 
         query = query.OrderByDescending(item => item.CreatedAt);
 
@@ -163,6 +160,10 @@ public sealed class AssistantTracesController(AppDbContext context) : Controller
             CourseTitle = item.CourseTitle,
             LectureId = item.LectureId,
             LectureTitle = item.LectureTitle,
+            StudentId = item.StudentId,
+            StudentName = item.StudentName,
+            StudentCode = item.StudentCode,
+            StudentEmail = item.StudentEmail,
             CreatedAt = item.CreatedAt
         });
 
@@ -171,6 +172,76 @@ public sealed class AssistantTracesController(AppDbContext context) : Controller
         {
             Data = result
         };
+    }
+
+    private async Task<IQueryable<AssistantTrace>> ApplyStudentSearchAsync(IQueryable<AssistantTrace> query, string search)
+    {
+        var term = search.ToLower();
+        Expression<Func<AssistantTrace, bool>> predicate = item =>
+            item.Action.ToLower().Contains(term)
+            || item.ActorName.ToLower().Contains(term)
+            || (item.Detail != null && item.Detail.ToLower().Contains(term))
+            || (item.CourseTitle != null && item.CourseTitle.ToLower().Contains(term))
+            || (item.LectureTitle != null && item.LectureTitle.ToLower().Contains(term))
+            || (item.StudentName != null && item.StudentName.ToLower().Contains(term))
+            || (item.StudentCode != null && item.StudentCode.ToLower().Contains(term))
+            || (item.StudentEmail != null && item.StudentEmail.ToLower().Contains(term));
+
+        if (term.Length >= 2)
+        {
+            var matches = await context.Students.AsNoTracking()
+                .Where(student =>
+                    student.StudentCode.ToLower().Contains(term)
+                    || student.FullName.ToLower().Contains(term)
+                    || student.Accounts.Any(account => account.Email.ToLower().Contains(term)))
+                .OrderBy(student => student.FullName)
+                .Select(student => new { student.Id, student.StudentCode })
+                .Take(40)
+                .ToListAsync();
+
+            Expression<Func<AssistantTrace, bool>>? studentPredicate = null;
+            foreach (var match in matches)
+            {
+                var studentId = match.Id;
+                var studentIdText = match.Id.ToString();
+                studentPredicate = Or(studentPredicate, item =>
+                    item.StudentId == studentId
+                    || item.Path.ToLower().Contains(studentIdText));
+
+                var code = match.StudentCode.Trim().ToLower();
+                if (code.Length < 2)
+                    continue;
+
+                studentPredicate = Or(studentPredicate, item =>
+                    (item.Detail != null && item.Detail.ToLower().Contains(code))
+                    || (item.StudentCode != null && item.StudentCode.ToLower() == code)
+                    || item.Path.ToLower().Contains(code));
+            }
+
+            if (studentPredicate is not null)
+                predicate = Or(predicate, studentPredicate);
+        }
+
+        return query.Where(predicate);
+    }
+
+    private static Expression<Func<T, bool>> Or<T>(
+        Expression<Func<T, bool>>? left,
+        Expression<Func<T, bool>> right)
+    {
+        if (left is null)
+            return right;
+
+        var parameter = Expression.Parameter(typeof(T), "item");
+        var leftBody = new ReplaceParameter(left.Parameters[0], parameter).Visit(left.Body)!;
+        var rightBody = new ReplaceParameter(right.Parameters[0], parameter).Visit(right.Body)!;
+        return Expression.Lambda<Func<T, bool>>(Expression.OrElse(leftBody, rightBody), parameter);
+    }
+
+    private sealed class ReplaceParameter(ParameterExpression from, ParameterExpression to) : ExpressionVisitor
+    {
+        protected override Expression VisitParameter(ParameterExpression node)
+            => node == from ? to : base.VisitParameter(node);
     }
 
     private CurrentUser RequireTeacher()
