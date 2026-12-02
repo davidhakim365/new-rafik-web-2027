@@ -13,6 +13,8 @@ public sealed record GetCallCenterStudentsQuery
     public string? Called { get; init; }
     /// <summary>all | online | offline — online IDs start with ONL-</summary>
     public string? StudyMode { get; init; }
+    /// <summary>all | blocked | unblocked</summary>
+    public string? Blocked { get; init; }
     public int Page { get; init; } = 1;
     public int PageSize { get; init; } = 50;
 }
@@ -135,6 +137,8 @@ public sealed record ExportCallCenterStudentsQuery
     public string? Called { get; init; }
     /// <summary>all | online | offline</summary>
     public string? StudyMode { get; init; }
+    /// <summary>all | blocked | unblocked</summary>
+    public string? Blocked { get; init; }
 }
 
 public sealed record SetCallCenterStudentBlockedCommand

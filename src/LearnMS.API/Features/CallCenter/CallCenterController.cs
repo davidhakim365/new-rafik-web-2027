@@ -26,6 +26,7 @@ public sealed class CallCenterController(
         [FromQuery] string? attendance,
         [FromQuery] string? called,
         [FromQuery] string? studyMode,
+        [FromQuery] string? blocked,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 50)
     {
@@ -37,6 +38,7 @@ public sealed class CallCenterController(
             Attendance = attendance,
             Called = called,
             StudyMode = studyMode,
+            Blocked = blocked,
             Page = page,
             PageSize = pageSize
         });
@@ -157,7 +159,8 @@ public sealed class CallCenterController(
         [FromQuery] string? search,
         [FromQuery] string? attendance,
         [FromQuery] string? called,
-        [FromQuery] string? studyMode)
+        [FromQuery] string? studyMode,
+        [FromQuery] string? blocked)
     {
         var data = callCenterService.ExportAsync(new ExportCallCenterStudentsQuery
         {
@@ -166,7 +169,8 @@ public sealed class CallCenterController(
             Search = search,
             Attendance = attendance,
             Called = called,
-            StudyMode = studyMode
+            StudyMode = studyMode,
+            Blocked = blocked
         });
 
         Response.Headers.Append("Content-Type", "text/csv");

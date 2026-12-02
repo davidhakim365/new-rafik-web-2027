@@ -42,6 +42,7 @@ export type GetCallCenterStudentsParams = {
   attendance?: "all" | "present" | "absent";
   called?: "all" | "called" | "not-called";
   studyMode?: "all" | "online" | "offline";
+  blocked?: "all" | "blocked" | "unblocked";
   page?: number;
   pageSize?: number;
 };
@@ -61,6 +62,9 @@ export const getCallCenterStudents = (params: GetCallCenterStudentsParams) => {
   }
   if (params.studyMode && params.studyMode !== "all") {
     searchParams.set("studyMode", params.studyMode);
+  }
+  if (params.blocked && params.blocked !== "all") {
+    searchParams.set("blocked", params.blocked);
   }
   searchParams.set("page", String(params.page ?? 1));
   searchParams.set("pageSize", String(params.pageSize ?? 50));

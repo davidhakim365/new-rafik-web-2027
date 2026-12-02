@@ -26,7 +26,8 @@ public sealed class CallCenterService(AppDbContext db, IAuthSessionCache session
             query.Search,
             query.Attendance,
             query.Called,
-            query.StudyMode);
+            query.StudyMode,
+            query.Blocked);
 
         var page = Math.Max(1, query.Page);
         var pageSize = Math.Clamp(query.PageSize, 1, 200);
@@ -60,7 +61,8 @@ public sealed class CallCenterService(AppDbContext db, IAuthSessionCache session
             query.Search,
             query.Attendance,
             query.Called,
-            query.StudyMode);
+            query.StudyMode,
+            query.Blocked);
 
         const int chunkSize = 200;
         var total = await studentsQuery.CountAsync();
@@ -463,12 +465,14 @@ public sealed class CallCenterService(AppDbContext db, IAuthSessionCache session
         string? search,
         string? attendance,
         string? called,
-        string? studyMode)
+        string? studyMode,
+        string? blocked)
     {
         search = search?.Trim().ToLower();
         attendance = attendance?.Trim().ToLowerInvariant();
         called = called?.Trim().ToLowerInvariant();
         studyMode = studyMode?.Trim().ToLowerInvariant();
+        blocked = blocked?.Trim().ToLowerInvariant();
 
         var studentsQuery = db.Students
             .AsNoTracking()
@@ -524,6 +528,15 @@ public sealed class CallCenterService(AppDbContext db, IAuthSessionCache session
         {
             studentsQuery = studentsQuery.Where(x =>
                 !x.StudentCode.ToUpper().StartsWith("ONL-"));
+        }
+
+        if (blocked is "blocked" or "yes" or "true")
+        {
+            studentsQuery = studentsQuery.Where(x => x.IsBlocked);
+        }
+        else if (blocked is "unblocked" or "not-blocked" or "notblocked" or "no" or "false")
+        {
+            studentsQuery = studentsQuery.Where(x => !x.IsBlocked);
         }
 
         return studentsQuery;

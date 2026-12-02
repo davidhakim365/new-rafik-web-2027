@@ -198,6 +198,9 @@ const CallCenterPage = () => {
   const [studyModeFilter, setStudyModeFilter] = useState<
     "all" | "online" | "offline"
   >("all");
+  const [blockedFilter, setBlockedFilter] = useState<
+    "all" | "blocked" | "unblocked"
+  >("all");
   const [page, setPage] = useState(1);
   const { download, isDownloading } = useDownloadFile();
 
@@ -225,7 +228,14 @@ const CallCenterPage = () => {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, attendance, calledFilter, studyModeFilter, lectureId]);
+  }, [
+    debouncedSearch,
+    attendance,
+    calledFilter,
+    studyModeFilter,
+    blockedFilter,
+    lectureId,
+  ]);
 
   const courses = useMemo(() => {
     const items = coursesData?.data?.items ?? [];
@@ -250,6 +260,7 @@ const CallCenterPage = () => {
     if (attendance !== "all") params.set("attendance", attendance);
     if (calledFilter !== "all") params.set("called", calledFilter);
     if (studyModeFilter !== "all") params.set("studyMode", studyModeFilter);
+    if (blockedFilter !== "all") params.set("blocked", blockedFilter);
     const qs = params.toString();
     const safeTitle = selectedLectureTitle
       .replace(/[^\w\-]+/g, "_")
@@ -272,6 +283,7 @@ const CallCenterPage = () => {
           attendance,
           called: calledFilter,
           studyMode: studyModeFilter,
+          blocked: blockedFilter,
           page,
           pageSize: 50,
         }
@@ -412,6 +424,21 @@ const CallCenterPage = () => {
                 <SelectItem value="all">All students</SelectItem>
                 <SelectItem value="online">Online (ONL-)</SelectItem>
                 <SelectItem value="offline">Offline</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select
+              value={blockedFilter}
+              onValueChange={(value) =>
+                setBlockedFilter(value as "all" | "blocked" | "unblocked")
+              }
+            >
+              <SelectTrigger className="w-full sm:w-[180px]">
+                <SelectValue placeholder="Block status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">View all</SelectItem>
+                <SelectItem value="blocked">Blocked</SelectItem>
+                <SelectItem value="unblocked">Unblocked</SelectItem>
               </SelectContent>
             </Select>
             <Button
