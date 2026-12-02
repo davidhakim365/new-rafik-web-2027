@@ -26,6 +26,7 @@ public sealed record UpsertCallCenterStudentCommand
     public required Guid StudentId { get; init; }
     public string? Comment { get; init; }
     public bool? Called { get; init; }
+    public bool? NoAnswer { get; init; }
     public Guid? ActorId { get; init; }
 }
 
@@ -33,6 +34,7 @@ public sealed record UpsertCallCenterStudentRequest
 {
     public string? Comment { get; init; }
     public bool? Called { get; init; }
+    public bool? NoAnswer { get; init; }
 }
 
 public sealed record RecordCallCenterNotifyCommand
@@ -85,6 +87,7 @@ public sealed record CallCenterStudentLectureDto
     public decimal? TotalQuizzesScore { get; init; }
     public string? EnrollmentStatus { get; init; }
     [Required] public required bool Called { get; init; }
+    [Required] public required bool NoAnswer { get; init; }
     public string? Comment { get; init; }
 }
 
@@ -124,6 +127,8 @@ public sealed record CallCenterStudentDto
     public string? Comment { get; init; }
     [Required] public required bool Called { get; init; }
     public DateTime? CalledAt { get; init; }
+    [Required] public required bool NoAnswer { get; init; }
+    public DateTime? NoAnswerAt { get; init; }
     [Required] public required bool IsBlocked { get; init; }
 }
 
@@ -198,6 +203,9 @@ public sealed record ExportCallCenterStudentRow
 
     [Name("Called At")]
     public string? CalledAt { get; init; }
+
+    [Name("No Answer")]
+    public required string NoAnswer { get; init; }
 
     [Name("Blocked")]
     public required string IsBlocked { get; init; }

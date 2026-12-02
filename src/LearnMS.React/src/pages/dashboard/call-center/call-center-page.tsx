@@ -531,6 +531,7 @@ function CallCenterStudentCard({
   const setBlocked = useSetCallCenterStudentBlockedMutation();
   const [comment, setComment] = useState(student.comment ?? "");
   const [called, setCalled] = useState(student.called);
+  const [noAnswer, setNoAnswer] = useState(student.noAnswer === true);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [lecturesOpen, setLecturesOpen] = useState(false);
@@ -548,7 +549,8 @@ function CallCenterStudentCard({
   useEffect(() => {
     setComment(student.comment ?? "");
     setCalled(student.called);
-  }, [student.comment, student.called, student.id]);
+    setNoAnswer(student.noAnswer === true);
+  }, [student.comment, student.called, student.noAnswer, student.id]);
 
   const saveComment = () => {
     upsert.mutate(
@@ -558,6 +560,7 @@ function CallCenterStudentCard({
         studentId: student.id,
         comment,
         called,
+        noAnswer,
       },
       {
         onSuccess: () => {
@@ -575,7 +578,11 @@ function CallCenterStudentCard({
   };
 
   const toggleCalled = (next: boolean) => {
+    const previousCalled = called;
+    const previousNoAnswer = noAnswer;
+    const nextNoAnswer = next ? false : noAnswer;
     setCalled(next);
+    setNoAnswer(nextNoAnswer);
     upsert.mutate(
       {
         courseId,
@@ -583,13 +590,44 @@ function CallCenterStudentCard({
         studentId: student.id,
         comment,
         called: next,
+        noAnswer: nextNoAnswer,
       },
       {
         onError: () => {
-          setCalled(!next);
+          setCalled(previousCalled);
+          setNoAnswer(previousNoAnswer);
           toast({
             title: "Update failed",
             description: "Could not update called flag.",
+            variant: "destructive",
+          });
+        },
+      }
+    );
+  };
+
+  const toggleNoAnswer = (next: boolean) => {
+    const previousCalled = called;
+    const previousNoAnswer = noAnswer;
+    const nextCalled = next ? false : called;
+    setNoAnswer(next);
+    setCalled(nextCalled);
+    upsert.mutate(
+      {
+        courseId,
+        lectureId,
+        studentId: student.id,
+        comment,
+        called: nextCalled,
+        noAnswer: next,
+      },
+      {
+        onError: () => {
+          setCalled(previousCalled);
+          setNoAnswer(previousNoAnswer);
+          toast({
+            title: "Update failed",
+            description: "Could not update no answer.",
             variant: "destructive",
           });
         },
@@ -680,6 +718,11 @@ function CallCenterStudentCard({
               {isOnline ? "Online" : "Offline"}
             </Badge>
             <AttendanceBadge item={student} />
+            {noAnswer && (
+              <Badge className="bg-orange-600 hover:bg-orange-600">
+                No answer
+              </Badge>
+            )}
             {isBlocked && (
               <Badge className="bg-zinc-800 hover:bg-zinc-800 text-white">
                 Blocked
@@ -714,6 +757,14 @@ function CallCenterStudentCard({
               disabled={upsert.isPending}
             />
             Called
+          </label>
+          <label className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+            <Checkbox
+              checked={noAnswer}
+              onCheckedChange={(value) => toggleNoAnswer(value === true)}
+              disabled={upsert.isPending}
+            />
+            No answer
           </label>
           <Button
             type="button"
@@ -824,10 +875,14 @@ function CallCenterStudentCard({
                       className={
                         item.actionType === "Notify"
                           ? "border-sky-500/40 text-sky-700 dark:text-sky-300"
-                          : "border-amber-500/40 text-amber-700 dark:text-amber-300"
+                          : item.actionType === "NoAnswer"
+                            ? "border-orange-500/40 text-orange-700 dark:text-orange-300"
+                            : "border-amber-500/40 text-amber-700 dark:text-amber-300"
                       }
                     >
-                      {item.actionType}
+                      {item.actionType === "NoAnswer"
+                        ? "No answer"
+                        : item.actionType}
                     </Badge>
                     <span className="font-medium">{item.actorName}</span>
                     <span className="text-xs text-muted-foreground">
@@ -964,6 +1019,7 @@ function StudentLectureHistoryPanel({
                 <th className="px-3 py-2 font-medium">Quiz</th>
                 <th className="px-3 py-2 font-medium">Online quizzes</th>
                 <th className="px-3 py-2 font-medium">Called</th>
+                <th className="px-3 py-2 font-medium">No answer</th>
               </tr>
             </thead>
             <tbody>
@@ -1024,7 +1080,7 @@ function LectureHistoryRow({
       {groupLabel && (
         <tr className="bg-muted/40">
           <td
-            colSpan={8}
+            colSpan={9}
             className="px-3 py-1.5 text-xs font-semibold text-muted-foreground"
           >
             {groupLabel}
@@ -1103,6 +1159,13 @@ function LectureHistoryRow({
         <td className="px-3 py-2">
           {lecture.called ? (
             <Badge variant="outline">Called</Badge>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          )}
+        </td>
+        <td className="px-3 py-2">
+          {lecture.noAnswer ? (
+            <Badge variant="outline">No answer</Badge>
           ) : (
             <span className="text-muted-foreground">—</span>
           )}

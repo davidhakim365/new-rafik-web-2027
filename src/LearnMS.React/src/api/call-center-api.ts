@@ -18,6 +18,8 @@ export type CallCenterStudent = {
   comment?: string | null;
   called: boolean;
   calledAt?: string | null;
+  noAnswer?: boolean;
+  noAnswerAt?: string | null;
   isBlocked?: boolean;
 };
 
@@ -85,6 +87,7 @@ export const upsertCallCenterStudent = (vars: {
   studentId: string;
   comment?: string | null;
   called?: boolean;
+  noAnswer?: boolean;
 }) =>
   api
     .put<ApiSuccess<CallCenterStudent>>(
@@ -92,6 +95,7 @@ export const upsertCallCenterStudent = (vars: {
       {
         comment: vars.comment,
         called: vars.called,
+        noAnswer: vars.noAnswer,
       }
     )
     .then((res) => res.data);
@@ -205,6 +209,7 @@ export type CallCenterStudentLecture = {
   totalQuizzesScore?: number | null;
   enrollmentStatus?: string | null;
   called: boolean;
+  noAnswer?: boolean;
   comment?: string | null;
 };
 

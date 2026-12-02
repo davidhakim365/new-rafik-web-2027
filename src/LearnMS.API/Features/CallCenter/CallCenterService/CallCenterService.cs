@@ -93,6 +93,7 @@ public sealed class CallCenterService(AppDbContext db, IAuthSessionCache session
                     Comment = callLog?.Comment,
                     Called = callLog?.Called == true ? "Yes" : "No",
                     CalledAt = callLog?.CalledAt?.ToString("u"),
+                    NoAnswer = callLog?.NoAnswer == true ? "Yes" : "No",
                     IsBlocked = student.IsBlocked ? "Yes" : "No"
                 };
             }).ToList();
@@ -123,9 +124,15 @@ public sealed class CallCenterService(AppDbContext db, IAuthSessionCache session
 
         var previousComment = callLog?.Comment;
         var previousCalled = callLog?.Called ?? false;
+        var previousNoAnswer = callLog?.NoAnswer ?? false;
         var commentProvided = command.Comment is not null;
         var nextComment = commentProvided ? command.Comment!.Trim() : previousComment;
         var nextCalled = command.Called ?? previousCalled;
+        var nextNoAnswer = command.NoAnswer ?? previousNoAnswer;
+        if (command.Called == true)
+            nextNoAnswer = false;
+        else if (command.NoAnswer == true)
+            nextCalled = false;
 
         if (callLog is null)
         {
@@ -136,6 +143,8 @@ public sealed class CallCenterService(AppDbContext db, IAuthSessionCache session
                 Comment = nextComment,
                 Called = nextCalled,
                 CalledAt = nextCalled ? DateTime.UtcNow : null,
+                NoAnswer = nextNoAnswer,
+                NoAnswerAt = nextNoAnswer ? DateTime.UtcNow : null,
                 UpdatedBy = command.ActorId,
                 UpdatedAt = DateTime.UtcNow
             };
@@ -146,10 +155,12 @@ public sealed class CallCenterService(AppDbContext db, IAuthSessionCache session
             if (commentProvided)
                 callLog.Comment = nextComment;
 
-            if (command.Called is { } called)
+            if (command.Called is not null || command.NoAnswer is not null)
             {
-                callLog.Called = called;
-                callLog.CalledAt = called ? (callLog.CalledAt ?? DateTime.UtcNow) : null;
+                callLog.Called = nextCalled;
+                callLog.CalledAt = nextCalled ? (callLog.CalledAt ?? DateTime.UtcNow) : null;
+                callLog.NoAnswer = nextNoAnswer;
+                callLog.NoAnswerAt = nextNoAnswer ? (callLog.NoAnswerAt ?? DateTime.UtcNow) : null;
             }
 
             callLog.UpdatedBy = command.ActorId;
@@ -164,11 +175,12 @@ public sealed class CallCenterService(AppDbContext db, IAuthSessionCache session
             : nextComment;
         var commentChanged = commentProvided &&
             !string.Equals(previousNormalized, nextNormalized, StringComparison.Ordinal);
-        var markedCalled = command.Called == true && previousCalled == false;
+        var markedCalled = nextCalled && !previousCalled;
+        var markedNoAnswer = nextNoAnswer && !previousNoAnswer;
 
         var shouldLogCall =
             command.ActorId is not null &&
-            (markedCalled || (commentChanged && nextNormalized is not null));
+            (markedCalled || (commentChanged && nextNormalized is not null && !markedNoAnswer));
 
         if (shouldLogCall)
         {
@@ -179,6 +191,20 @@ public sealed class CallCenterService(AppDbContext db, IAuthSessionCache session
                 StudentId = command.StudentId,
                 ActorId = command.ActorId!.Value,
                 ActionType = CallCenterActionType.Call,
+                Comment = nextNormalized,
+                CreatedAt = DateTime.UtcNow
+            });
+        }
+
+        if (command.ActorId is not null && markedNoAnswer)
+        {
+            await db.CallCenterActions.AddAsync(new CallCenterAction
+            {
+                Id = Guid.NewGuid(),
+                LectureId = command.LectureId,
+                StudentId = command.StudentId,
+                ActorId = command.ActorId.Value,
+                ActionType = CallCenterActionType.NoAnswer,
                 Comment = nextNormalized,
                 CreatedAt = DateTime.UtcNow
             });
@@ -425,6 +451,8 @@ public sealed class CallCenterService(AppDbContext db, IAuthSessionCache session
                     .FirstOrDefault() ?? "NotEnrolled",
                 Called = l.LectureStudentCallLogs
                     .Any(c => c.StudentId == query.StudentId && c.Called),
+                NoAnswer = l.LectureStudentCallLogs
+                    .Any(c => c.StudentId == query.StudentId && c.NoAnswer),
                 Comment = l.LectureStudentCallLogs
                     .Where(c => c.StudentId == query.StudentId)
                     .Select(c => c.Comment)
@@ -563,6 +591,8 @@ public sealed class CallCenterService(AppDbContext db, IAuthSessionCache session
             Comment = callLog?.Comment,
             Called = callLog?.Called ?? false,
             CalledAt = callLog?.CalledAt,
+            NoAnswer = callLog?.NoAnswer ?? false,
+            NoAnswerAt = callLog?.NoAnswerAt,
             IsBlocked = student.IsBlocked
         };
     }

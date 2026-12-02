@@ -3,6 +3,7 @@ using LearnMS.API.Data;
 using LearnMS.API.Features.Administration;
 using LearnMS.API.Features.Administration.Contracts;
 using LearnMS.API.Features.AssistantTraces;
+using LearnMS.API.Features.CallCenter;
 using LearnMS.API.Features.Christmas;
 using LearnMS.API.Features.Ramadan;
 using LearnMS.API.Features.Courses;
@@ -87,6 +88,16 @@ public static class ApplicationInitialization
         catch (Exception ex)
         {
             Console.WriteLine($"EnsureRamadanSettings failed: {ex.Message}");
+        }
+
+        try
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await CallCenterSchema.EnsureAsync(db);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"EnsureCallCenterSchema failed: {ex.Message}");
         }
 
         try

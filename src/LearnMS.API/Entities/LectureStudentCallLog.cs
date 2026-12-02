@@ -9,6 +9,8 @@ public sealed class LectureStudentCallLog
     public string? Comment { get; set; }
     public bool Called { get; set; }
     public DateTime? CalledAt { get; set; }
+    public bool NoAnswer { get; set; }
+    public DateTime? NoAnswerAt { get; set; }
     public Guid? UpdatedBy { get; set; }
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }

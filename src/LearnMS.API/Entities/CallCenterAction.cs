@@ -3,7 +3,8 @@ namespace LearnMS.API.Entities;
 public enum CallCenterActionType
 {
     Call,
-    Notify
+    Notify,
+    NoAnswer
 }
 
 public sealed class CallCenterAction

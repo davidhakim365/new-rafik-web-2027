@@ -69,6 +69,7 @@ public sealed class CallCenterController(
             StudentId = studentId,
             Comment = request.Comment,
             Called = request.Called,
+            NoAnswer = request.NoAnswer,
             ActorId = currentUser.Id
         });
 
